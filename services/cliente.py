@@ -146,3 +146,27 @@ def atualizar_cliente(
             "id": cliente_id
 
         })
+
+def atualizar_etapa_cliente(cliente_id, etapa):
+    status = "Lead"
+
+    if etapa == "Ganhou":
+        status = "Cliente"
+
+    elif etapa == "Perdeu":
+        status = "Inativo"
+
+    query = text("""
+        UPDATE clientes
+        SET
+            etapa = :etapa,
+            status = :status
+        WHERE id = :id
+    """)
+
+    with engine.begin() as conn:
+        conn.execute(query, {
+            "id": cliente_id,
+            "etapa": etapa,
+            "status": status
+        })
