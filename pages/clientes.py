@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 
 from services.cliente import buscar_clientes
+from assets.styles import aplicar_css
 
 
 st.set_page_config(
@@ -14,52 +15,7 @@ st.set_page_config(
 # CSS
 # =========================================
 
-st.markdown("""
-<style>
-
-.stApp {
-    background-color: #0B1120;
-    color: white;
-}
-
-section[data-testid="stSidebar"] {
-    background-color: #111827;
-    border-right: 1px solid rgba(255,255,255,0.05);
-}
-
-h1, h2, h3, h4, h5, h6, p, span, label {
-    color: white !important;
-}
-
-[data-testid="stDataFrame"] {
-    border-radius: 18px;
-    overflow: hidden;
-    border: 1px solid rgba(255,255,255,0.06);
-}
-
-.stDownloadButton > button {
-    background: #2563EB;
-    color: white;
-    border-radius: 12px;
-    border: none;
-    height: 42px;
-    font-weight: 600;
-}
-
-.stDownloadButton > button:hover {
-    background: #1D4ED8;
-}
-
-#MainMenu {
-    visibility: hidden;
-}
-
-footer {
-    visibility: hidden;
-}
-
-</style>
-""", unsafe_allow_html=True)
+aplicar_css()
 
 
 # =========================================

@@ -4,6 +4,7 @@ from datetime import date, timedelta
 
 from database import engine, buscar_oportunidades
 from services.cliente import buscar_clientes
+from assets.styles import aplicar_css
 
 
 st.set_page_config(
@@ -16,146 +17,7 @@ st.set_page_config(
 # CSS
 # =========================================
 
-st.markdown("""
-<style>
-
-.stApp {
-    background-color: #0B1120;
-    color: white;
-}
-
-section[data-testid="stSidebar"] {
-    background-color: #111827;
-    border-right: 1px solid rgba(255,255,255,0.05);
-}
-
-h1, h2, h3, h4, h5, h6, p, span, label {
-    color: white !important;
-}
-
-.main-title {
-    font-size: 38px;
-    font-weight: 800;
-    color: white;
-    margin-bottom: 4px;
-}
-
-.main-subtitle {
-    font-size: 15px;
-    color: #94A3B8;
-    margin-bottom: 30px;
-}
-
-.card {
-    background: #172033;
-    border: 1px solid rgba(255,255,255,0.07);
-    border-radius: 22px;
-    padding: 24px;
-    min-height: 145px;
-    box-shadow: 0 12px 32px rgba(0,0,0,0.25);
-}
-
-.card-small {
-    background: #172033;
-    border: 1px solid rgba(255,255,255,0.07);
-    border-radius: 18px;
-    padding: 20px;
-    min-height: 120px;
-    box-shadow: 0 10px 26px rgba(0,0,0,0.22);
-}
-
-.card-title {
-    font-size: 13px;
-    color: #94A3B8;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-    margin-bottom: 12px;
-}
-
-.card-value {
-    font-size: 32px;
-    font-weight: 800;
-    color: white;
-    line-height: 1.1;
-}
-
-.card-sub {
-    margin-top: 10px;
-    color: #CBD5E1;
-    font-size: 13px;
-}
-
-.card-success {
-    border-left: 5px solid #22C55E;
-}
-
-.card-warning {
-    border-left: 5px solid #EAB308;
-}
-
-.card-danger {
-    border-left: 5px solid #EF4444;
-}
-
-.card-info {
-    border-left: 5px solid #3B82F6;
-}
-
-.section-card {
-    background: #111827;
-    border: 1px solid rgba(255,255,255,0.06);
-    border-radius: 22px;
-    padding: 24px;
-    margin-top: 16px;
-    box-shadow: 0 10px 28px rgba(0,0,0,0.20);
-}
-
-.section-title {
-    font-size: 19px;
-    font-weight: 700;
-    color: white;
-    margin-bottom: 16px;
-}
-
-.feedback-title {
-    font-size: 16px;
-    font-weight: 700;
-    color: white;
-    margin-bottom: 8px;
-}
-
-.feedback-text {
-    color: #CBD5E1;
-    font-size: 14px;
-    line-height: 1.5;
-}
-
-.stSelectbox > div > div {
-    background-color: #111827 !important;
-    border-radius: 12px !important;
-    border: 1px solid rgba(255,255,255,0.12) !important;
-}
-
-.stSelectbox * {
-    color: white !important;
-}
-
-[data-testid="stDataFrame"] {
-    border-radius: 18px;
-    overflow: hidden;
-    border: 1px solid rgba(255,255,255,0.06);
-}
-
-#MainMenu {
-    visibility: hidden;
-}
-
-footer {
-    visibility: hidden;
-}
-
-</style>
-""", unsafe_allow_html=True)
+aplicar_css()
 
 
 # =========================================

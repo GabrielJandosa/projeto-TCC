@@ -2,8 +2,8 @@ from sqlalchemy import create_engine
 import pandas as pd
 
 # 🔥 CONFIGURAÇÃO POSTGRESQL
-USER = "local"
-PASSWORD = "lagalaga76"
+USER = "postgres"
+PASSWORD = "admin"
 HOST = "localhost"
 PORT = "5432"
 DATABASE = "geocrm"

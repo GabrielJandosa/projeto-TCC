@@ -13,6 +13,12 @@ from services.cliente import (
 )
 
 from database import buscar_oportunidades
+from services.checklist_service import (
+    criar_tabela_checklist,
+    buscar_progresso_todos,
+    CHECKLIST_ETAPAS,
+)
+from assets.styles import aplicar_css
 
 
 # =========================================
@@ -23,6 +29,13 @@ st.set_page_config(
     page_title="GeoCRM",
     layout="wide"
 )
+
+# =========================================
+# INIT
+# =========================================
+
+criar_tabela_checklist()
+
 
 # =========================================
 # SESSION
@@ -36,181 +49,7 @@ if "cliente_editando" not in st.session_state:
 # CSS
 # =========================================
 
-st.markdown("""
-
-<style>
-
-/* ========================================
-FUNDO
-======================================== */
-
-.stApp {
-
-    background-color: #0F172A;
-
-    color: white;
-
-}
-
-
-/* ========================================
-SIDEBAR
-======================================== */
-
-section[data-testid="stSidebar"] {
-
-    background-color: #111827;
-
-    border-right: 1px solid rgba(255,255,255,0.08);
-
-}
-
-
-/* ========================================
-TEXTOS
-======================================== */
-
-h1, h2, h3, h4, h5, h6, p, span, label {
-
-    color: white !important;
-
-}
-
-
-/* ========================================
-CARDS KPI
-======================================== */
-
-div[data-testid="metric-container"] {
-
-    background: #1E293B;
-
-    border: 1px solid rgba(255,255,255,0.06);
-
-    padding: 22px;
-
-    border-radius: 18px;
-
-    box-shadow:
-        0 8px 24px rgba(0,0,0,0.25);
-
-}
-
-
-/* ========================================
-MAPA
-======================================== */
-
-iframe {
-
-    border-radius: 18px;
-
-    overflow: hidden;
-
-    border: 1px solid rgba(255,255,255,0.06);
-
-}
-
-
-/* ========================================
-PAINEL CLIENTE
-======================================== */
-
-.client-panel {
-
-    background: #1E293B;
-
-    border-radius: 6px;
-
-    padding: 6px;
-
-    border: 1px solid rgba(255,255,255,0.06);
-            
-    text-align: center;
-
-}
-
-
-/* ========================================
-BOTÕES
-======================================== */
-
-.stButton > button {
-
-    border-radius: 12px;
-
-    height: 42px;
-
-    border: none;
-
-    font-weight: 600;
-
-    background: #2563EB;
-
-    color: white;
-
-}
-
-.stButton > button:hover {
-
-    background: #1D4ED8;
-
-}
-
-
-/* ========================================
-INPUTS
-======================================== */
-
-.stTextInput input,
-.stNumberInput input,
-.stSelectbox div[data-baseweb="select"] {
-
-    background: #111827 !important;
-
-    color: white !important;
-
-    border-radius: 12px !important;
-
-    border: 1px solid rgba(255,255,255,0.25) !important;
-
-}
-
-
-/* ========================================
-TABELA
-======================================== */
-
-[data-testid="stDataFrame"] {
-            
-    background: #111827 !important;
-        
-    border-radius: 18px;
-
-    overflow: hidden;
-
-    border: 1px solid rgba(255,255,255,0.06);
-
-}
-
-
-/* ========================================
-REMOVE STREAMLIT
-======================================== */
-
-#MainMenu {
-    visibility: hidden;
-}
-
-footer {
-    visibility: hidden;
-}
-
-
-
-</style>
-
-""", unsafe_allow_html=True)
+aplicar_css()
 
 
 # =========================================
@@ -806,6 +645,45 @@ with detalhe_col:
     st.markdown("""
     </div>
     """, unsafe_allow_html=True)
+
+    # =========================================
+    # TABELA: PRÓXIMOS DO PRÓXIMO PASSO
+    # =========================================
+
+    st.markdown("---")
+
+    st.markdown("""
+    <div style="font-size:12px; text-transform:uppercase; letter-spacing:1px; color:#94A3B8; margin-bottom:8px;">
+        Próximos do próximo passo
+    </div>
+    """, unsafe_allow_html=True)
+
+    _df_todos = buscar_clientes()
+    _progresso_df = buscar_progresso_todos(_df_todos)
+
+    _proximo_passo = {
+        "Frio": "Morno",
+        "Morno": "Quente",
+        "Quente": "Ganhou",
+    }
+
+    if _progresso_df.empty:
+        st.info("Sem dados de checklist.")
+    else:
+        _progresso_df = _progresso_df.sort_values("progresso", ascending=False)
+        _progresso_df["proxima_etapa"] = _progresso_df["etapa_atual"].map(_proximo_passo)
+        _progresso_df["progresso_pct"] = (_progresso_df["progresso"] * 100).round(0).astype(int).astype(str) + "%"
+
+        st.dataframe(
+            _progresso_df[["nome", "etapa_atual", "proxima_etapa", "progresso_pct"]].rename(columns={
+                "nome": "Cliente",
+                "etapa_atual": "Etapa",
+                "proxima_etapa": "Próxima",
+                "progresso_pct": "Conclusão",
+            }),
+            use_container_width=True,
+            hide_index=True,
+        )
 
 
 # =========================================
