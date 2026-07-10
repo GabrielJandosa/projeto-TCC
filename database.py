@@ -3,7 +3,7 @@ import pandas as pd
 
 # 🔥 CONFIGURAÇÃO POSTGRESQL
 USER = "postgres"
-PASSWORD = "admin"
+PASSWORD = "lagalaga76"
 HOST = "localhost"
 PORT = "5432"
 DATABASE = "geocrm"

@@ -4,6 +4,7 @@ import folium
 from streamlit_folium import st_folium
 from geopy.geocoders import Nominatim
 import requests
+from urllib.parse import quote_plus
 
 from services.cliente import (
     buscar_clientes,
@@ -13,11 +14,15 @@ from services.cliente import (
 )
 
 from database import buscar_oportunidades
+
 from services.checklist_service import (
     criar_tabela_checklist,
     buscar_progresso_todos,
+    buscar_checklist,
+    calcular_progresso,
     CHECKLIST_ETAPAS,
 )
+
 from assets.styles import aplicar_css
 
 
@@ -26,9 +31,10 @@ from assets.styles import aplicar_css
 # =========================================
 
 st.set_page_config(
-    page_title="GeoCRM",
+    page_title="Mapa Comercial",
     layout="wide"
 )
+
 
 # =========================================
 # INIT
@@ -44,6 +50,9 @@ criar_tabela_checklist()
 if "cliente_editando" not in st.session_state:
     st.session_state.cliente_editando = None
 
+if "cliente_agenda_id" not in st.session_state:
+    st.session_state.cliente_agenda_id = None
+
 
 # =========================================
 # CSS
@@ -51,23 +60,81 @@ if "cliente_editando" not in st.session_state:
 
 aplicar_css()
 
+st.markdown("""
+<style>
+/* Botão flutuante de cadastro usando st.button */
+.st-key-btn_fab_novo_cliente {
+    position: fixed !important;
+    right: 28px !important;
+    bottom: 28px !important;
+    z-index: 999999 !important;
+}
+
+.st-key-btn_fab_novo_cliente button {
+    width: 64px !important;
+    height: 64px !important;
+    min-width: 64px !important;
+    min-height: 64px !important;
+    border-radius: 50% !important;
+    background: #2563EB !important;
+    color: white !important;
+    font-size: 34px !important;
+    font-weight: 700 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35) !important;
+    cursor: pointer !important;
+}
+
+.st-key-btn_fab_novo_cliente button:hover {
+    background: #1D4ED8 !important;
+    transform: scale(1.06);
+}
+
+.client-panel {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #94A3B8;
+    margin-bottom: 12px;
+}
+</style>
+""", unsafe_allow_html=True)
+
 
 # =========================================
 # HEADER
 # =========================================
 
-st.title("GeoCRM")
-
-st.caption(
-    "Plataforma Geoespacial de Inteligência Comercial"
-)
+st.title("Horizon CRM")
 
 
 # =========================================
 # GEO
 # =========================================
 
-geolocator = Nominatim(user_agent="geocrm")
+geolocator = Nominatim(user_agent="Horizon CRM")
+
+
+# =========================================
+# ETAPAS / CORES FIXAS
+# =========================================
+
+ETAPAS_CLIENTE = [
+    "Frio",
+    "Morno",
+    "Quente",
+    "Ganhou",
+    "Perdeu"
+]
+
+CORES_ETAPAS = {
+    "Frio": "blue",
+    "Morno": "orange",
+    "Quente": "red",
+    "Ganhou": "green",
+    "Perdeu": "gray"
+}
 
 
 # =========================================
@@ -106,7 +173,7 @@ def buscar_dados_por_cep(cep):
             "uf": data.get("uf")
         }
 
-    except:
+    except Exception:
         return None
 
 
@@ -138,7 +205,7 @@ def buscar_coordenadas(endereco, cidade=None, uf=None):
 
         return None, None
 
-    except:
+    except Exception:
 
         return None, None
 
@@ -155,6 +222,150 @@ def obter_oportunidade(segmento, mercado_df):
     return "-"
 
 
+def obter_cor_por_etapa(etapa):
+
+    return CORES_ETAPAS.get(etapa, "blue")
+
+
+def obter_proxima_etapa(etapa_atual):
+
+    fluxo = {
+        "Frio": "Morno",
+        "Morno": "Quente",
+        "Quente": "Ganhou",
+        "Ganhou": None,
+        "Perdeu": None
+    }
+
+    return fluxo.get(etapa_atual)
+
+
+def obter_resumo_atividades(cliente_id, etapa):
+
+    if etapa not in CHECKLIST_ETAPAS:
+
+        return {
+            "progresso": 0,
+            "progresso_pct": "0%",
+            "proxima_atividade": "Não há atividades cadastradas para esta etapa.",
+            "concluidos": 0,
+            "total": 0,
+            "proxima_etapa": obter_proxima_etapa(etapa)
+        }
+
+    try:
+
+        checklist = buscar_checklist(
+            cliente_id,
+            etapa
+        )
+
+        total = len(checklist)
+
+        if total == 0:
+
+            return {
+                "progresso": 0,
+                "progresso_pct": "0%",
+                "proxima_atividade": "Nenhuma atividade encontrada.",
+                "concluidos": 0,
+                "total": 0,
+                "proxima_etapa": obter_proxima_etapa(etapa)
+            }
+
+        concluidos = sum(
+            1 for item in checklist
+            if item["concluido"]
+        )
+
+        pendentes = [
+            item for item in checklist
+            if not item["concluido"]
+        ]
+
+        if pendentes:
+            proxima_atividade = pendentes[0]["texto"]
+        else:
+            proxima_atividade = "Todas as atividades da etapa foram concluídas."
+
+        progresso = concluidos / total
+
+        return {
+            "progresso": progresso,
+            "progresso_pct": f"{int(progresso * 100)}%",
+            "proxima_atividade": proxima_atividade,
+            "concluidos": concluidos,
+            "total": total,
+            "proxima_etapa": obter_proxima_etapa(etapa)
+        }
+
+    except Exception:
+
+        return {
+            "progresso": 0,
+            "progresso_pct": "0%",
+            "proxima_atividade": "Erro ao carregar atividades.",
+            "concluidos": 0,
+            "total": 0,
+            "proxima_etapa": obter_proxima_etapa(etapa)
+        }
+
+
+def gerar_link_google_maps(cliente):
+
+    try:
+
+        if (
+            "lat" in cliente.index
+            and "lng" in cliente.index
+            and pd.notna(cliente["lat"])
+            and pd.notna(cliente["lng"])
+        ):
+
+            return f"https://www.google.com/maps/search/?api=1&query={cliente['lat']},{cliente['lng']}"
+
+        partes_endereco = []
+
+        if "endereco" in cliente.index and pd.notna(cliente["endereco"]):
+            partes_endereco.append(str(cliente["endereco"]))
+
+        if "cidade" in cliente.index and pd.notna(cliente["cidade"]):
+            partes_endereco.append(str(cliente["cidade"]))
+
+        if "uf" in cliente.index and pd.notna(cliente["uf"]):
+            partes_endereco.append(str(cliente["uf"]))
+
+        if "cep" in cliente.index and pd.notna(cliente["cep"]):
+            partes_endereco.append(str(cliente["cep"]))
+
+        endereco_final = ", ".join(partes_endereco)
+
+        if not endereco_final:
+            return None
+
+        endereco_formatado = quote_plus(endereco_final)
+
+        return f"https://www.google.com/maps/search/?api=1&query={endereco_formatado}"
+
+    except Exception:
+
+        return None
+
+
+def limpar_texto(valor):
+
+    if pd.isna(valor):
+        return ""
+
+    return str(valor)
+
+
+def limpar_parametro_modal():
+
+    if "novo_cliente" in st.query_params:
+        del st.query_params["novo_cliente"]
+
+
 # =========================================
 # DADOS
 # =========================================
@@ -165,72 +376,96 @@ mercado_df = buscar_oportunidades()
 
 
 # =========================================
-# SIDEBAR
+# MODAL - CADASTRAR CLIENTE
 # =========================================
 
-st.sidebar.subheader("Novo Cliente")
+@st.dialog("Cadastrar novo cliente", width="large")
+def modal_cadastro_cliente(mercado_df):
 
-with st.sidebar.form("form_cliente"):
+    st.caption("Preencha os dados para cadastrar o cliente no mapa comercial.")
 
-    nome = st.text_input("Nome")
-
-    telefone = st.text_input("Telefone")
-
-    email = st.text_input("Email")
-
-    cep = st.text_input("CEP")
-
-    valor = st.number_input(
-        "Valor",
-        min_value=0.0,
-        step=100.0
+    nome = st.text_input(
+        "Nome do cliente",
+        key="cad_nome_cliente"
     )
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+
+        telefone = st.text_input(
+            "Telefone",
+            key="cad_telefone_cliente"
+        )
+
+        cep = st.text_input(
+            "CEP",
+            key="cad_cep_cliente"
+        )
+
+    with col2:
+
+        email = st.text_input(
+            "Email",
+            key="cad_email_cliente"
+        )
+
+        valor = st.number_input(
+            "Valor estimado",
+            min_value=0.0,
+            step=100.0,
+            key="cad_valor_cliente"
+        )
 
     segmentos = sorted(
         mercado_df["grupo"].dropna().unique().tolist()
     )
 
+    if not segmentos:
+        segmentos = ["Não informado"]
+
     segmento = st.selectbox(
         "Segmento",
-        segmentos
+        segmentos,
+        key="cad_segmento_cliente"
     )
 
     etapa = st.selectbox(
-        "Etapa",
-        [
-            "Frio",
-            "Quente",
-            "Ganhou",
-            "Perdeu"
-        ]
+        "Etapa inicial",
+        ETAPAS_CLIENTE,
+        index=0,
+        key="cad_etapa_cliente"
     )
 
-    cor = st.selectbox(
-        "Cor",
-        [
-            "blue",
-            "green",
-            "red",
-            "orange",
-            "purple"
-        ]
-    )
+    st.markdown("---")
 
-    salvar = st.form_submit_button(
-        "Cadastrar Cliente",
-        width="stretch"
-    )
+    col_salvar, col_cancelar = st.columns(2)
 
-    if salvar:
+    with col_salvar:
 
-        dados_cep = buscar_dados_por_cep(cep)
+        if st.button(
+            "Cadastrar cliente",
+            type="primary",
+            width="stretch",
+            key="btn_modal_salvar_cliente"
+        ):
 
-        if dados_cep:
+            if not nome.strip():
+                st.error("Informe o nome do cliente.")
+                return
+
+            if not cep.strip():
+                st.error("Informe o CEP do cliente.")
+                return
+
+            dados_cep = buscar_dados_por_cep(cep)
+
+            if not dados_cep:
+                st.error("CEP inválido ou não encontrado.")
+                return
 
             endereco = dados_cep["endereco"]
-
             cidade = dados_cep["cidade"]
-
             uf = dados_cep["uf"]
 
             lat, lng = buscar_coordenadas(
@@ -240,12 +475,10 @@ with st.sidebar.form("form_cliente"):
             )
 
             if lat is None or lng is None:
+                st.error("Não foi possível localizar o endereço.")
+                return
 
-                st.error(
-                    "Não foi possível localizar endereço."
-                )
-
-                st.stop()
+            cor = obter_cor_por_etapa(etapa)
 
             cadastrar_cliente(
                 nome=nome,
@@ -265,16 +498,30 @@ with st.sidebar.form("form_cliente"):
                 cor=cor
             )
 
-            st.success("Cliente cadastrado")
+            st.success("Cliente cadastrado com sucesso!")
+
+            limpar_parametro_modal()
+
+            st.rerun()
+
+    with col_cancelar:
+
+        if st.button(
+            "Cancelar",
+            width="stretch",
+            key="btn_modal_cancelar_cliente"
+        ):
+
+            limpar_parametro_modal()
 
             st.rerun()
 
 
 # =========================================
-# FILTROS
+# SIDEBAR - FILTROS
 # =========================================
 
-st.sidebar.markdown("---")
+st.sidebar.subheader("Filtros")
 
 segmento_filtro = st.sidebar.selectbox(
     "Segmento",
@@ -293,6 +540,11 @@ oportunidade_filtro = st.sidebar.selectbox(
     ["Todos"] + oportunidades_lista
 )
 
+etapa_filtro = st.sidebar.selectbox(
+    "Status / Etapa",
+    ["Todos"] + ETAPAS_CLIENTE
+)
+
 if segmento_filtro != "Todos":
 
     df = df[
@@ -307,6 +559,12 @@ if oportunidade_filtro != "Todos":
 
     df = df[
         df["segmento"].isin(segmentos_validos)
+    ]
+
+if etapa_filtro != "Todos":
+
+    df = df[
+        df["etapa"] == etapa_filtro
     ]
 
 
@@ -330,12 +588,10 @@ if not df.empty:
     quantidade_segmento = segmento_count.iloc[0]
 
 pesos = {
-
     "Alta": 4,
     "Média Alta": 3,
     "Média": 2,
     "Baixa": 1
-
 }
 
 scores = []
@@ -376,9 +632,14 @@ else:
 col1, col2, col3, col4 = st.columns(4)
 
 with col1:
-    st.metric("Clientes", len(df))
+
+    st.metric(
+        "Clientes",
+        len(df)
+    )
 
 with col2:
+
     st.metric(
         "Valor Total",
         f"R$ {df['valor'].sum():,.0f}"
@@ -430,9 +691,23 @@ with mapa_col:
         ):
             continue
 
+        cliente_id = int(cliente["id"])
+
+        cor_pin = obter_cor_por_etapa(
+            cliente["etapa"]
+        )
+
+        resumo_atividades = obter_resumo_atividades(
+            cliente_id,
+            cliente["etapa"]
+        )
+
         popup = f"""
         <b>{cliente['nome']}</b><br>
         Segmento: {cliente['segmento']}<br>
+        Etapa: {cliente['etapa']}<br>
+        Próxima atividade: {resumo_atividades['proxima_atividade']}<br>
+        Progresso: {resumo_atividades['progresso_pct']}<br>
         Valor: R$ {cliente['valor']}
         """
 
@@ -448,7 +723,7 @@ with mapa_col:
             tooltip=f"{cliente['id']}|{cliente['nome']}",
 
             icon=folium.Icon(
-                color=cliente["cor"],
+                color=cor_pin,
                 icon="circle"
             )
 
@@ -463,17 +738,16 @@ with mapa_col:
 
 
 # =========================================
-# CLIENTE
+# PAINEL DO CLIENTE
 # =========================================
 
 with detalhe_col:
 
     st.markdown("""
     <div class="client-panel">
-                Dados do cliente
+        Dados do cliente
     </div>
     """, unsafe_allow_html=True)
-    
 
     cliente_clicado_id = None
 
@@ -489,154 +763,208 @@ with detalhe_col:
 
     if cliente_clicado_id:
 
-        cliente_info = df[
+        cliente_info_df = df[
             df["id"] == cliente_clicado_id
-        ].iloc[0]
+        ]
 
-        st.subheader(cliente_info["nome"])
+        if cliente_info_df.empty:
 
-        st.write(f"Cidade: {cliente_info['cidade']}")
+            st.warning("Cliente não encontrado no filtro atual.")
 
-        st.write(f"Telefone: {cliente_info['telefone']}")
+        else:
 
-        st.write(f"Email: {cliente_info['email']}")
+            cliente_info = cliente_info_df.iloc[0]
 
-        st.write(f"Valor: R$ {cliente_info['valor']}")
+            resumo_atividades = obter_resumo_atividades(
+                int(cliente_info["id"]),
+                cliente_info["etapa"]
+            )
 
-        st.write(f"Etapa: {cliente_info['etapa']}")
+            st.subheader(cliente_info["nome"])
 
-        st.write(f"Cor: {cliente_info['cor']}")
+            st.write(f"**Cidade:** {limpar_texto(cliente_info['cidade'])}")
 
-        oportunidade_cliente = obter_oportunidade(
-            cliente_info["segmento"],
-            mercado_df
-        )
+            st.write(f"**Telefone:** {limpar_texto(cliente_info['telefone'])}")
 
-        st.write(f"Oportunidade: {oportunidade_cliente}")
+            st.write(f"**Email:** {limpar_texto(cliente_info['email'])}")
 
-        st.markdown("---")
+            st.write(f"**Valor:** R$ {cliente_info['valor']}")
 
-        col_btn1, col_btn2 = st.columns(2)
+            st.write(f"**Etapa atual:** {cliente_info['etapa']}")
 
-        with col_btn1:
+            st.write(
+                f"**Cor do pin:** {obter_cor_por_etapa(cliente_info['etapa'])}"
+            )
 
-            if st.button(
-                "Editar",
-                width="stretch"
-            ):
+            oportunidade_cliente = obter_oportunidade(
+                cliente_info["segmento"],
+                mercado_df
+            )
 
-                st.session_state.cliente_editando = cliente_info["id"]
-
-        with col_btn2:
-
-            if st.button(
-                "Deletar",
-                type="primary",
-                width="stretch"
-            ):
-
-                deletar_cliente(
-                    int(cliente_info["id"])
-                )
-
-                st.success("Cliente deletado")
-
-                st.rerun()
-
-        if st.session_state.cliente_editando == cliente_info["id"]:
+            st.write(f"**Oportunidade:** {oportunidade_cliente}")
 
             st.markdown("---")
 
-            telefone_edit = st.text_input(
-                "Telefone",
-                value=cliente_info["telefone"]
+            st.markdown("### Próximo passo")
+
+            if resumo_atividades["proxima_etapa"]:
+
+                st.write(
+                    f"**Próxima etapa do Kanban:** {resumo_atividades['proxima_etapa']}"
+                )
+
+            else:
+
+                st.write("**Próxima etapa do Kanban:** -")
+
+            st.write(
+                f"**Próxima atividade:** {resumo_atividades['proxima_atividade']}"
             )
 
-            email_edit = st.text_input(
-                "Email",
-                value=cliente_info["email"]
+            st.progress(
+                resumo_atividades["progresso"],
+                text=f"{resumo_atividades['progresso_pct']} concluído"
             )
 
-            valor_edit = st.number_input(
-                "Valor",
-                value=float(cliente_info["valor"])
+            st.caption(
+                f"{resumo_atividades['concluidos']} de {resumo_atividades['total']} atividades concluídas"
             )
 
-            etapa_edit = st.selectbox(
-                "Etapa",
-                [
-                    "Frio",
-                    "Quente",
-                    "Ganhou",
-                    "Perdeu"
-                ],
-                index=[
-                    "Frio",
-                    "Quente",
-                    "Ganhou",
-                    "Perdeu"
-                ].index(cliente_info["etapa"])
+            st.markdown("---")
+
+            link_maps = gerar_link_google_maps(
+                cliente_info
             )
 
-            cor_edit = st.selectbox(
-                "Cor",
-                [
-                    "blue",
-                    "green",
-                    "red",
-                    "orange",
-                    "purple"
-                ],
-                index=[
-                    "blue",
-                    "green",
-                    "red",
-                    "orange",
-                    "purple"
-                ].index(cliente_info["cor"])
-            )
+            if link_maps:
 
-            salvar_col, cancelar_col = st.columns(2)
+                st.link_button(
+                    "Abrir endereço no Google Maps",
+                    link_maps,
+                    width="stretch"
+                )
 
-            with salvar_col:
+            else:
+
+                st.warning(
+                    "Endereço não disponível para abrir no Google Maps."
+                )
+
+            if st.button(
+                "Abrir cliente na Agenda",
+                width="stretch"
+            ):
+
+                st.session_state.cliente_agenda_id = int(
+                    cliente_info["id"]
+                )
+
+                st.switch_page("pages/agenda.py")
+
+            st.markdown("---")
+
+            col_btn1, col_btn2 = st.columns(2)
+
+            with col_btn1:
 
                 if st.button(
-                    "Salvar",
+                    "Editar",
                     width="stretch"
                 ):
 
-                    atualizar_cliente(
+                    st.session_state.cliente_editando = cliente_info["id"]
 
-                        cliente_id=int(cliente_info["id"]),
+            with col_btn2:
 
-                        telefone=telefone_edit,
+                if st.button(
+                    "Deletar",
+                    type="primary",
+                    width="stretch"
+                ):
 
-                        email=email_edit,
-
-                        valor=valor_edit,
-
-                        etapa=etapa_edit,
-
-                        cor=cor_edit
-
+                    deletar_cliente(
+                        int(cliente_info["id"])
                     )
 
-                    st.session_state.cliente_editando = None
-
-                    st.success("Cliente atualizado")
+                    st.success("Cliente deletado")
 
                     st.rerun()
 
-            with cancelar_col:
+            if st.session_state.cliente_editando == cliente_info["id"]:
 
-                if st.button(
-                    "Cancelar",
-                    width="stretch"
-                ):
+                st.markdown("---")
 
-                    st.session_state.cliente_editando = None
+                telefone_edit = st.text_input(
+                    "Telefone",
+                    value=limpar_texto(cliente_info["telefone"])
+                )
 
-                    st.rerun()
+                email_edit = st.text_input(
+                    "Email",
+                    value=limpar_texto(cliente_info["email"])
+                )
+
+                valor_edit = st.number_input(
+                    "Valor",
+                    value=float(cliente_info["valor"])
+                )
+
+                etapa_atual = cliente_info["etapa"]
+
+                if etapa_atual not in ETAPAS_CLIENTE:
+                    etapa_atual = "Frio"
+
+                etapa_edit = st.selectbox(
+                    "Etapa",
+                    ETAPAS_CLIENTE,
+                    index=ETAPAS_CLIENTE.index(etapa_atual)
+                )
+
+                salvar_col, cancelar_col = st.columns(2)
+
+                with salvar_col:
+
+                    if st.button(
+                        "Salvar",
+                        width="stretch"
+                    ):
+
+                        cor_edit = obter_cor_por_etapa(
+                            etapa_edit
+                        )
+
+                        atualizar_cliente(
+
+                            cliente_id=int(cliente_info["id"]),
+
+                            telefone=telefone_edit,
+
+                            email=email_edit,
+
+                            valor=valor_edit,
+
+                            etapa=etapa_edit,
+
+                            cor=cor_edit
+
+                        )
+
+                        st.session_state.cliente_editando = None
+
+                        st.success("Cliente atualizado")
+
+                        st.rerun()
+
+                with cancelar_col:
+
+                    if st.button(
+                        "Cancelar",
+                        width="stretch"
+                    ):
+
+                        st.session_state.cliente_editando = None
+
+                        st.rerun()
 
     else:
 
@@ -659,23 +987,43 @@ with detalhe_col:
     """, unsafe_allow_html=True)
 
     _df_todos = buscar_clientes()
-    _progresso_df = buscar_progresso_todos(_df_todos)
 
-    _proximo_passo = {
-        "Frio": "Morno",
-        "Morno": "Quente",
-        "Quente": "Ganhou",
-    }
+    _progresso_df = buscar_progresso_todos(
+        _df_todos
+    )
 
     if _progresso_df.empty:
+
         st.info("Sem dados de checklist.")
+
     else:
-        _progresso_df = _progresso_df.sort_values("progresso", ascending=False)
-        _progresso_df["proxima_etapa"] = _progresso_df["etapa_atual"].map(_proximo_passo)
-        _progresso_df["progresso_pct"] = (_progresso_df["progresso"] * 100).round(0).astype(int).astype(str) + "%"
+
+        _progresso_df = _progresso_df.sort_values(
+            "progresso",
+            ascending=False
+        )
+
+        _progresso_df["proxima_etapa"] = _progresso_df["etapa_atual"].map(
+            {
+                "Frio": "Morno",
+                "Morno": "Quente",
+                "Quente": "Ganhou",
+            }
+        )
+
+        _progresso_df["progresso_pct"] = (
+            _progresso_df["progresso"] * 100
+        ).round(0).astype(int).astype(str) + "%"
 
         st.dataframe(
-            _progresso_df[["nome", "etapa_atual", "proxima_etapa", "progresso_pct"]].rename(columns={
+            _progresso_df[
+                [
+                    "nome",
+                    "etapa_atual",
+                    "proxima_etapa",
+                    "progresso_pct"
+                ]
+            ].rename(columns={
                 "nome": "Cliente",
                 "etapa_atual": "Etapa",
                 "proxima_etapa": "Próxima",
@@ -695,7 +1043,10 @@ st.markdown("---")
 tabela = df.copy()
 
 tabela["oportunidade"] = tabela["segmento"].apply(
-    lambda x: obter_oportunidade(x, mercado_df)
+    lambda x: obter_oportunidade(
+        x,
+        mercado_df
+    )
 )
 
 st.dataframe(
@@ -712,3 +1063,29 @@ st.dataframe(
     ],
     width="stretch"
 )
+
+
+# =========================================
+# BOTÃO FLUTUANTE FIXO - NOVO CLIENTE
+# =========================================
+
+if st.button(
+    "+",
+    key="btn_fab_novo_cliente",
+    help="Cadastrar novo cliente"
+):
+
+    st.query_params["novo_cliente"] = "1"
+
+    st.rerun()
+
+
+# =========================================
+# ABRIR MODAL DE CADASTRO
+# =========================================
+
+if st.query_params.get("novo_cliente") == "1":
+
+    modal_cadastro_cliente(
+        mercado_df
+    )

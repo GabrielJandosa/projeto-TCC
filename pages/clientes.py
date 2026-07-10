@@ -23,7 +23,7 @@ aplicar_css()
 # =========================================
 
 st.title("Clientes")
-st.caption("Base completa de clientes cadastrados no GeoCRM.")
+st.caption("Base completa de clientes cadastrados no HORIZON CRM.")
 
 
 # =========================================
@@ -95,7 +95,7 @@ csv = df_exibicao.to_csv(
 st.download_button(
     label="Baixar clientes em CSV",
     data=csv,
-    file_name="clientes_geocrm.csv",
+    file_name="clientes_horizonCRM.csv",
     mime="text/csv",
     width="stretch"
 )

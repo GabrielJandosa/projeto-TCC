@@ -4,7 +4,7 @@ from datetime import datetime
 from assets.styles import aplicar_css
 
 st.set_page_config(
-    page_title="GeoCRM",
+    page_title="HorizonCRM",
     page_icon="🌎",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -36,7 +36,7 @@ st.sidebar.markdown("""
         text-transform: uppercase;
         margin-bottom: 8px;
     ">
-        Plataforma
+        CRM
     </div>
     <div style="
         font-size: 38px;
@@ -48,7 +48,7 @@ st.sidebar.markdown("""
         -webkit-text-fill-color: transparent;
         background-clip: text;
     ">
-        GEO<br>CRM
+        HORIZON
     </div>
     <div style="
         margin-top: 12px;
@@ -56,7 +56,7 @@ st.sidebar.markdown("""
         color: var(--text-3);
         line-height: 1.5;
     ">
-        Inteligência comercial<br>geoespacial
+        Controle seu horizonte...<br>Domine seus clientes...<br>Expanda seu território!
     </div>
 </div>
 """, unsafe_allow_html=True)
@@ -272,8 +272,7 @@ st.markdown(f"""
 <div style="text-align:center;">
     <div class="hero-title">Horizon CRM</div>
     <div class="hero-subtitle">
-        Inteligência comercial geoespacial para gestão de carteira,
-        funil de vendas e prospecção territorial.
+        CRM para controle de seu torritório. Domine seus clientes, organize seu funil e expanda seus horizontes!
     </div>
     <div class="hero-meta">v1.0  •  {datetime.now().strftime('%d.%m.%Y')}</div>
 </div>
@@ -329,6 +328,6 @@ st.markdown("""
     font-size: 11px;
     letter-spacing: 0.5px;
 ">
-    GeoCRM &copy; 2026  •  Plataforma Geoespacial de Inteligência Comercial
+    HorizonCRM &copy; 2026  •  Controle seu horizonte, domine seus clientes e expanda seu território!
 </div>
 """, unsafe_allow_html=True)
